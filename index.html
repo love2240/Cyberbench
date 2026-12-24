@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberBench — Hacking Assessment</title>
+  <style>
+    :root {
+      --bg: #070910;
+      --glass: rgba(16, 23, 42, 0.72);
+      --border: rgba(56, 189, 248, 0.25);
+      --cyan: #22d3ee;
+      --pink: #e879f9;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #fb7185;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(34,211,238,0.16), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(232,121,249,0.14), transparent 42%),
+        var(--bg);
+      padding-bottom: 84px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .glass {
+      background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 12px 36px rgba(0,0,0,0.45);
+    }
+    header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 14px 18px; margin-bottom: 14px; }
+    .brand { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.04em; color: var(--cyan); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, select, input, textarea {
+      background: rgba(15, 23, 42, 0.85); color: var(--text);
+      border: 1px solid rgba(148,163,184,0.3); border-radius: 10px; padding: 9px 12px; font-size: 0.92rem;
+    }
+    button { cursor: pointer; transition: 0.15s; }
+    button:hover { border-color: var(--cyan); }
+    button.primary { background: linear-gradient(135deg, rgba(34,211,238,0.25), rgba(232,121,249,0.25)); border-color: var(--cyan); font-weight: 600; }
+    button.active { border-color: var(--pink); box-shadow: 0 0 14px rgba(232,121,249,0.3); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .card { padding: 16px; margin-bottom: 14px; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; border: 1px solid var(--border); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,0.45); }
+    .badge.warn { color: var(--warn); border-color: rgba(251,191,36,0.45); }
+    .badge.bad { color: var(--bad); border-color: rgba(251,113,133,0.45); }
+    .bar-bg { height: 9px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; margin-top: 6px; }
+    .bar { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--pink)); }
+    pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    pre { background: rgba(2,6,23,0.85); padding: 12px; border-radius: 12px; overflow-x: auto; border: 1px solid rgba(148,163,184,0.2); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.95); border: 1px solid var(--cyan); padding: 10px 16px;
+      border-radius: 12px; z-index: 60; display: none;
+    }
+    .bot-fab { position: fixed; right: 16px; bottom: 16px; z-index: 50; border-radius: 999px; padding: 12px 16px; }
+    .bot-box {
+      position: fixed; right: 16px; bottom: 72px; width: min(340px, calc(100vw - 32px));
+      z-index: 55; padding: 14px; display: none;
+    }
+    .opt { display: block; width: 100%; text-align: left; margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="glass">
+    <div>
+      <div class="brand">CYBERBENCH</div>
+      <div class="muted" id="userStatus">Not logged in</div>
+    </div>
+    <div class="tabs">
+      <button data-tab="auth" class="active">Login</button>
+      <button data-tab="dash">Scores</button>
+      <button data-tab="exam">Test</button>
+      <button data-tab="learn">Learn</button>
+      <button data-tab="admin">Add Qs</button>
+    </div>
+  </header>
+
+  <section id="tab-auth" class="glass card">
+    <h3>Login / Candidate Profile</h3>
+    <div class="row">
+      <input id="handleInput" placeholder="Enter handle (e.g. jeet_sec)" />
+      <select id="roleInput">
+        <option value="candidate">Candidate</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button class="primary" onclick="login()">Enter Arena</button>
+    </div>
+    <p class="muted">Max 3 attempts per level. Browser anti-cheat is best-effort (cannot block 2nd screens/VMs).</p>
+  </section>
+
+  <section id="tab-dash" class="glass card" style="display:none;">
+    <h3>Level-Wise Performance</h3>
+    <div class="grid" id="scoreGrid"></div>
+    <h4 style="margin-top:18px;">Recent Attempts & Violation Logs</h4>
+    <div id="historyBox" class="muted">No attempts yet.</div>
+  </section>
+
+  <section id="tab-exam" class="glass card" style="display:none;">
+    <div class="row" style="justify-content:space-between;">
+      <h3>Hacking Assessment</h3>
+      <div class="row">
+        <select id="levelSelect" onchange="renderExamLobby()">
+          <option value="Beginner">Beginner</option>
+          <option value="Moderate">Moderate</option>
+          <option value="Hard">Hard</option>
+          <option value="Expert">Expert</option>
+        </select>
+        <button class="primary" onclick="startExam()">Start Test</button>
+      </div>
+    </div>
+    <p class="muted" id="lobbyInfo"></p>
+    <div id="examRunner"></div>
+  </section>
+
+  <section id="tab-learn" class="glass card" style="display:none;">
+    <h3>Cheat Sheets & Commands</h3>
+    <div id="learnList"></div>
+  </section>
+
+  <section id="tab-admin" class="glass card" style="display:none;">
+    <h3>Add Custom Question (Editable Bank)</h3>
+    <div class="grid">
+      <select id="qLevel"><option>Beginner</option><option>Moderate</option><option>Hard</option><option>Expert</option></select>
+      <input id="qPrompt" placeholder="Question text" />
+      <input id="qAnswer" placeholder="Correct answer (exact/keyword)" />
+      <label class="row muted"><input type="checkbox" id="qSwitch" /> Allow Window Switch (Lab)</label>
+    </div>
+    <button class="primary" style="margin-top:10px;" onclick="addQuestion()">Save Question</button>
+  </section>
+</div>
+
+<button class="glass bot-fab" onclick="toggleBot()">CyberBot</button>
+<div class="glass bot-box" id="botBox">
+  <div class="row" style="justify-content:space-between;">
+    <strong>CyberBot</strong>
+    <span class="badge warn" id="botMode">Tutor</span>
+  </div>
+  <div id="botMsgs" class="muted" style="max-height:170px;overflow:auto;margin:8px 0;">Ask for a concept or hint.</div>
+  <div class="row">
+    <input id="botInput" placeholder="e.g. Nmap stealth scan" style="flex:1;" />
+    <button class="primary" onclick="askBot()">Send</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LEVELS = ["Beginner", "Moderate", "Hard", "Expert"];
+const DEFAULT_QS = [
+  { id: 1, level: "Beginner", type: "mcq", allowSwitch: false, q: "Which port is default for SSH?", opts: ["21", "22", "80", "443"], ans: "22", hint: "Encrypted remote shell." },
+  { id: 2, level: "Beginner", type: "lab", allowSwitch: true, q: "[Lab Switch OK] Enter the HTTP status code for Forbidden.", ans: "403", hint: "Auth passed, permission denied." },
+  { id: 3, level: "Moderate", type: "mcq", allowSwitch: false, q: "Which Nmap flag runs a TCP SYN stealth scan?", opts: ["-sT", "-sS", "-sU", "-sn"], ans: "-sS", hint: "Half-open scan." },
+  { id: 4, level: "Hard", type: "lab", allowSwitch: true, q: "[Lab Switch OK] Classic boolean SQLi tautology suffix?", ans: "OR 1=1", hint: "Always-true condition." },
+  { id: 5, level: "Expert", type: "mcq", allowSwitch: false, q: "Primary mitigation against blind SSRF in cloud metadata?", opts: ["IMDSv2 + egress allowlist", "Disable gzip", "Use MD5", "Larger JWT"], ans: "IMDSv2 + egress allowlist", hint: "Session tokens + network control." }
+];
+const LEARN_DOCS = [
+  { title: "Recon (Nmap)", cmd: "nmap -sS -sV -T4 target.local" },
+  { title: "Linux Permissions", cmd: "find / -perm -4000 2>/dev/null" },
+  { title: "Web Headers", cmd: "curl -I https://example.com" }
+];
+
+const store = {
+  get: () => JSON.parse(localStorage.getItem("cyberbench_v1") || '{"user":null,"qs":null,"runs":[]}'),
+  set: (d) => localStorage.setItem("cyberbench_v1", JSON.stringify(d))
+};
+let db = store.get();
+if (!db.qs) { db.qs = DEFAULT_QS; store.set(db); }
+
+let activeExam = null;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.style.display = "block";
+  clearTimeout(window._t); window._t = setTimeout(() => el.style.display = "none", 2600);
+}
+
+document.querySelectorAll("[data-tab]").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll("section[id^='tab-']").forEach(s => s.style.display = "none");
+    document.getElementById("tab-" + btn.dataset.tab).style.display = "block";
+    if (btn.dataset.tab === "dash") renderDash();
+    if (btn.dataset.tab === "exam") renderExamLobby();
+    if (btn.dataset.tab === "learn") renderLearn();
+  };
+});
+
+function login() {
+  const handle = document.getElementById("handleInput").value.trim() || "hacker_01";
+  const role = document.getElementById("roleInput").value;
+  db.user = { handle, role }; store.set(db);
+  document.getElementById("userStatus").textContent = `${handle} (${role})`;
+  toast("Logged in as " + handle);
+  document.querySelector('[data-tab="exam"]').click();
+}
+
+function attemptsLeft(level) {
+  if (!db.user) return 3;
+  const used = db.runs.filter(r => r.user === db.user.handle && r.level === level).length;
+  return Math.max(0, 3 - used);
+}
+
+function renderExamLobby() {
+  const level = document.getElementById("levelSelect").value;
+  const left = attemptsLeft(level);
+  const count = db.qs.filter(q => q.level === level).length;
+  document.getElementById("lobbyInfo").textContent =
+    `${count} questions • Attempts left: ${left}/3 • Switching windows cancels non-lab questions.`;
+}
+
+function startExam() {
+  if (!db.user) return toast("Login first.");
+  const level = document.getElementById("levelSelect").value;
+  if (attemptsLeft(level) <= 0) return toast("Max 3 attempts reached for " + level);
+  const qs = db.qs.filter(q => q.level === level);
+  if (!qs.length) return toast("No questions in this level.");
+  activeExam = { level, qs, idx: 0, answers: {}, strikes: 0, cancelled: false, startedAt: Date.now() };
+  updateBotMode();
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const box = document.getElementById("examRunner");
+  if (!activeExam) return box.innerHTML = "";
+  const q = activeExam.qs[activeExam.idx];
+  const badge = q.allowSwitch
+    ? `<span class="badge ok">Lab Switch Allowed</span>`
+    : `<span class="badge bad">No Window Switch</span>`;
+  let inputHtml = "";
+  if (q.type === "mcq") {
+    inputHtml = q.opts.map(o => `<button class="opt" onclick="setAns(${q.id}, '${o.replace(/'/g,"\\'")}')">${o}</button>`).join("");
+  } else {
+    inputHtml = `<input id="ansText" value="${activeExam.answers[q.id] || ""}" oninput="setAns(${q.id}, this.value)" placeholder="Type answer" style="width:100%;margin-top:8px;" />`;
+  }
+  box.innerHTML = `
+    <div class="glass card" style="margin-top:12px;">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Q${activeExam.idx + 1}/${activeExam.qs.length}</strong>
+        <div class="row">${badge}<span class="badge warn">Strikes: ${activeExam.strikes}/1</span></div>
+      </div>
+      <p style="margin-top:10px;">${q.q}</p>
+      ${inputHtml}
+      <div class="row" style="margin-top:14px;justify-content:space-between;">
+        <button onclick="prevQ()">Prev</button>
+        <button class="primary" onclick="nextOrSubmit()">${activeExam.idx === activeExam.qs.length - 1 ? "Submit" : "Next"}</button>
+      </div>
+    </div>`;
+}
+
+function setAns(id, val) { activeExam.answers[id] = val; }
+function prevQ() { if (activeExam.idx > 0) { activeExam.idx--; renderQuestion(); } }
+function nextOrSubmit() {
+  if (activeExam.idx < activeExam.qs.length - 1) { activeExam.idx++; renderQuestion(); }
+  else finishExam(false);
+}
+
+function finishExam(cancelled) {
+  if (!activeExam) return;
+  let correct = 0;
+  activeExam.qs.forEach(q => {
+    const given = (activeExam.answers[q.id] || "").trim().toLowerCase();
+    if (!cancelled && given && given === q.ans.trim().toLowerCase()) correct++;
+  });
+  const score = Math.round((correct / activeExam.qs.length) * 100);
+  db.runs.unshift({
+    user: db.user.handle, level: activeExam.level, score, cancelled,
+    strikes: activeExam.strikes, at: new Date().toLocaleTimeString()
+  });
+  store.set(db);
+  activeExam = null;
+  updateBotMode();
+  document.getElementById("examRunner").innerHTML =
+    `<p class="badge ${cancelled ? "bad" : "ok"}">${cancelled ? "Cancelled (Anti-Cheat)" : "Submitted"} — Score: ${score}%</p>`;
+  renderExamLobby();
+}
+
+function handleSwitchViolation() {
+  if (!activeExam) return;
+  const q = activeExam.qs[activeExam.idx];
+  if (q.allowSwitch) {
+    toast("Lab window switch logged (allowed).");
+    return;
+  }
+  activeExam.strikes += 1;
+  toast("Window switch detected! Attempt cancelled.");
+  finishExam(true);
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) handleSwitchViolation(); });
+window.addEventListener("blur", () => { handleSwitchViolation(); });
+
+function renderDash() {
+  const user = db.user?.handle;
+  const grid = document.getElementById("scoreGrid");
+  grid.innerHTML = LEVELS.map(lvl => {
+    const runs = db.runs.filter(r => r.user === user && r.level === lvl);
+    const best = runs.length ? Math.max(...runs.map(r => r.score)) : 0;
+    return `<div class="glass card"><strong>${lvl}</strong><div class="muted">Best: ${best}% • Left: ${attemptsLeft(lvl)}/3</div><div class="bar-bg"><div class="bar" style="width:${best}%"></div></div></div>`;
+  }).join("");
+  const hist = db.runs.filter(r => r.user === user);
+  document.getElementById("historyBox").innerHTML = hist.length
+    ? hist.map(r => `<div>• ${r.at} — <strong>${r.level}</strong>: ${r.score}% ${r.cancelled ? "(CANCELLED)" : ""}</div>`).join("")
+    : "No attempts yet.";
+}
+
+function renderLearn() {
+  document.getElementById("learnList").innerHTML = LEARN_DOCS.map(d => `
+    <div class="glass card">
+      <div class="row" style="justify-content:space-between;"><strong>${d.title}</strong><button onclick="copyCmd('${d.cmd}')">Copy</button></div>
+      <pre>${d.cmd}</pre>
+    </div>`).join("");
+}
+function copyCmd(cmd) { navigator.clipboard?.writeText(cmd); toast("Copied command."); }
+
+function addQuestion() {
+  const level = document.getElementById("qLevel").value;
+  const q = document.getElementById("qPrompt").value.trim();
+  const ans = document.getElementById("qAnswer").value.trim();
+  const allowSwitch = document.getElementById("qSwitch").checked;
+  if (!q || !ans) return toast("Fill question and answer.");
+  db.qs.push({ id: Date.now(), level, type: "text", allowSwitch, q, ans, hint: "Custom question." });
+  store.set(db);
+  toast("Question added.");
+}
+
+function toggleBot() {
+  const b = document.getElementById("botBox");
+  b.style.display = b.style.display === "block" ? "none" : "block";
+}
+function updateBotMode() {
+  const el = document.getElementById("botMode");
+  el.textContent = activeExam ? "Fair-Play Hint" : "Tutor";
+}
+function askBot() {
+  const inp = document.getElementById("botInput");
+  const txt = inp.value.trim(); if (!txt) return;
+  const msgs = document.getElementById("botMsgs");
+  let reply = "Focus on enumeration, ports, and input validation.";
+  if (activeExam) {
+    const q = activeExam.qs[activeExam.idx];
+    reply = `Fair-Play Hint: ${q.hint}`;
+  } else if (/nmap/i.test(txt)) reply = "Use -sS for SYN scan, -sV for service versions.";
+  else if (/sqli/i.test(txt)) reply = "Check parameterized queries and test boolean conditions.";
+  msgs.innerHTML += `<div style="margin-top:6px;"><strong>You:</strong> ${txt}<br/><strong>Bot:</strong> ${reply}</div>`;
+  inp.value = "";
+}
+document.getElementById("tab-auth").style.display = "block";
+if (db.user) document.getElementById("userStatus").textContent = `${db.user.handle} (${db.user.role})`;
+</script>
+</body>
+</html>
